@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil guru dan preferensi aplikasi GURU CERDAS AI.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "namaGuru": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "nip": { "type": "string", "maxLength": 40 },
+        "namaSekolah": { "type": "string", "maxLength": 200 },
+        "npsn": { "type": "string", "maxLength": 20 },
+        "jenjangPendidikan": { "type": "string", "enum": ["PAUD", "SD", "SMP", "SMA", "SMK"] },
+        "kabupatenKota": { "type": "string", "maxLength": 120 },
+        "provinsi": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "aiProviderPreference": { "type": "string", "enum": ["gemini", "openai"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "namaGuru", "email", "jenjangPendidikan", "createdAt", "updatedAt"]
+    },
+    "LearningDocument": {
+      "title": "LearningDocument",
+      "description": "Dokumen Modul Ajar, LKPD, Paket Modul+LKPD, atau Materi Ajar milik guru.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "docType": { "type": "string", "enum": ["modul_ajar", "lkpd", "modul_lkpd", "materi"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "jenjang": { "type": "string", "enum": ["PAUD", "SD", "SMP", "SMA", "SMK"] },
+        "fase": { "type": "string", "maxLength": 30 },
+        "kelas": { "type": "string", "maxLength": 40 },
+        "semester": { "type": "string", "maxLength": 40 },
+        "tahunAjaran": { "type": "string", "maxLength": 30 },
+        "mataPelajaran": { "type": "string", "maxLength": 150 },
+        "topik": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["draft", "final", "archived"] },
+        "isTemplate": { "type": "boolean" },
+        "isShared": { "type": "boolean" },
+        "inputConfig": { "type": "object", "description": "Konfigurasi formulir input pembelajaran." },
+        "content": { "type": "object", "description": "Struktur isi Modul Ajar, LKPD, dan referensi." },
+        "printSettings": { "type": "object", "description": "Pengaturan ukuran kertas, orientasi, margin, dan logo." },
+        "revisionCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "docType", "title", "jenjang", "status", "isTemplate", "isShared", "content", "createdAt", "updatedAt"]
+    },
+    "DocumentRevision": {
+      "title": "DocumentRevision",
+      "description": "Riwayat versi perubahan dokumen.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "docId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "summary": { "type": "string", "maxLength": 300 },
+        "title": { "type": "string", "maxLength": 300 },
+        "content": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "docId", "ownerId", "summary", "title", "content", "createdAt"]
+    },
+    "CustomCpEntry": {
+      "title": "CustomCpEntry",
+      "description": "Bank CP dan TP yang disimpan atau diunggah oleh guru.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jenjang": { "type": "string", "enum": ["PAUD", "SD", "SMP", "SMA", "SMK"] },
+        "fase": { "type": "string", "maxLength": 30 },
+        "mataPelajaran": { "type": "string", "maxLength": 150 },
+        "elemen": { "type": "string", "maxLength": 200 },
+        "capaianPembelajaran": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "sumberDokumen": { "type": "string", "maxLength": 300 },
+        "tahun": { "type": "string", "maxLength": 20 },
+        "statusVerifikasi": { "type": "string", "enum": ["resmi_terverifikasi", "dokumen_unggahan_guru", "draf_ai"] },
+        "tujuanPembelajaran": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "jenjang", "fase", "mataPelajaran", "capaianPembelajaran", "statusVerifikasi", "createdAt", "updatedAt"]
+    },
+    "SavedMediaItem": {
+      "title": "SavedMediaItem",
+      "description": "Koleksi gambar, diagram, atau video pembelajaran tersimpan milik guru.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mediaType": { "type": "string", "enum": ["image", "video", "diagram"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "topic": { "type": "string", "maxLength": 200 },
+        "jenjang": { "type": "string", "maxLength": 30 },
+        "mataPelajaran": { "type": "string", "maxLength": 120 },
+        "url": { "type": "string", "maxLength": 1000 },
+        "sourceName": { "type": "string", "maxLength": 200 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "mediaType", "title", "url", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Catatan aktivitas guru pada aplikasi.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "maxLength": 80 },
+        "docId": { "type": "string", "maxLength": 128 },
+        "docTitle": { "type": "string", "maxLength": 300 },
+        "docType": { "type": "string", "maxLength": 40 },
+        "detail": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "action", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pribadi guru, hanya dapat diakses oleh pemilik akun."
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/LearningDocument" },
+      "description": "Koleksi Modul Ajar, LKPD, dan Materi Ajar milik masing-masing guru."
+    },
+    "/documents/{docId}/revisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/DocumentRevision" },
+      "description": "Riwayat perubahan setiap dokumen, mewarisi kepemilikan dokumen induk."
+    },
+    "/cpBank/{cpId}": {
+      "schema": { "$ref": "#/entities/CustomCpEntry" },
+      "description": "Bank CP dan TP pribadi maupun hasil unggahan dokumen resmi guru."
+    },
+    "/mediaItems/{mediaId}": {
+      "schema": { "$ref": "#/entities/SavedMediaItem" },
+      "description": "Media pembelajaran (gambar, diagram, video) yang disimpan guru."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Riwayat aktivitas pembuatan dan penyuntingan dokumen guru."
+    }
+  }
+}

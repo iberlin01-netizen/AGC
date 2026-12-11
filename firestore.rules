@@ -1,0 +1,276 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerId(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidJenjang(val) {
+      return val is string && val in ['PAUD', 'SD', 'SMP', 'SMA', 'SMK'];
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'namaGuru', 'email', 'jenjangPendidikan', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'namaGuru', 'nip', 'namaSekolah', 'npsn',
+          'jenjangPendidikan', 'kabupatenKota', 'provinsi',
+          'email', 'photoUrl', 'aiProviderPreference', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.namaGuru is string && data.namaGuru.size() >= 1 && data.namaGuru.size() <= 160 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        isValidJenjang(data.jenjangPendidikan) &&
+        (!('nip' in data) || (data.nip is string && data.nip.size() <= 40)) &&
+        (!('namaSekolah' in data) || (data.namaSekolah is string && data.namaSekolah.size() <= 200)) &&
+        (!('npsn' in data) || (data.npsn is string && data.npsn.size() <= 20)) &&
+        (!('kabupatenKota' in data) || (data.kabupatenKota is string && data.kabupatenKota.size() <= 120)) &&
+        (!('provinsi' in data) || (data.provinsi is string && data.provinsi.size() <= 120)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        (!('aiProviderPreference' in data) || (data.aiProviderPreference is string && data.aiProviderPreference in ['gemini', 'openai'])) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: LearningDocument
+    function isValidLearningDocument(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'docType', 'title', 'jenjang',
+          'status', 'isTemplate', 'isShared', 'content', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'docType', 'title', 'jenjang', 'fase', 'kelas',
+          'semester', 'tahunAjaran', 'mataPelajaran', 'topik', 'status',
+          'isTemplate', 'isShared', 'inputConfig', 'content', 'printSettings',
+          'revisionCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == docId &&
+        data.ownerId == request.auth.uid &&
+        data.docType is string && data.docType in ['modul_ajar', 'lkpd', 'modul_lkpd', 'materi'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+        isValidJenjang(data.jenjang) &&
+        data.status is string && data.status in ['draft', 'final', 'archived'] &&
+        data.isTemplate is bool &&
+        data.isShared is bool &&
+        data.content is map &&
+        (!('fase' in data) || (data.fase is string && data.fase.size() <= 30)) &&
+        (!('kelas' in data) || (data.kelas is string && data.kelas.size() <= 40)) &&
+        (!('semester' in data) || (data.semester is string && data.semester.size() <= 40)) &&
+        (!('tahunAjaran' in data) || (data.tahunAjaran is string && data.tahunAjaran.size() <= 30)) &&
+        (!('mataPelajaran' in data) || (data.mataPelajaran is string && data.mataPelajaran.size() <= 150)) &&
+        (!('topik' in data) || (data.topik is string && data.topik.size() <= 300)) &&
+        (!('inputConfig' in data) || data.inputConfig is map) &&
+        (!('printSettings' in data) || data.printSettings is map) &&
+        (!('revisionCount' in data) || (data.revisionCount is number && data.revisionCount >= 0 && data.revisionCount <= 10000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: DocumentRevision
+    function isValidDocumentRevision(data, revisionId, docId) {
+      return data.keys().hasAll(['id', 'docId', 'ownerId', 'summary', 'title', 'content', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'docId', 'ownerId', 'summary', 'title', 'content', 'createdAt']) &&
+        data.id == revisionId &&
+        data.docId == docId &&
+        data.ownerId == request.auth.uid &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+        data.content is map &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: CustomCpEntry
+    function isValidCustomCpEntry(data, cpId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'jenjang', 'fase', 'mataPelajaran',
+          'capaianPembelajaran', 'statusVerifikasi', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'jenjang', 'fase', 'mataPelajaran', 'elemen',
+          'capaianPembelajaran', 'sumberDokumen', 'tahun', 'statusVerifikasi',
+          'tujuanPembelajaran', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == cpId &&
+        data.ownerId == request.auth.uid &&
+        isValidJenjang(data.jenjang) &&
+        data.fase is string && data.fase.size() >= 1 && data.fase.size() <= 30 &&
+        data.mataPelajaran is string && data.mataPelajaran.size() >= 1 && data.mataPelajaran.size() <= 150 &&
+        data.capaianPembelajaran is string && data.capaianPembelajaran.size() >= 1 && data.capaianPembelajaran.size() <= 5000 &&
+        data.statusVerifikasi is string && data.statusVerifikasi in ['resmi_terverifikasi', 'dokumen_unggahan_guru', 'draf_ai'] &&
+        (!('elemen' in data) || (data.elemen is string && data.elemen.size() <= 200)) &&
+        (!('sumberDokumen' in data) || (data.sumberDokumen is string && data.sumberDokumen.size() <= 300)) &&
+        (!('tahun' in data) || (data.tahun is string && data.tahun.size() <= 20)) &&
+        (!('tujuanPembelajaran' in data) || (
+          data.tujuanPembelajaran is list &&
+          data.tujuanPembelajaran.size() <= 30 &&
+          (data.tujuanPembelajaran.size() == 0 || data.tujuanPembelajaran[0] is string)
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SavedMediaItem
+    function isValidSavedMediaItem(data, mediaId) {
+      return data.keys().hasAll(['id', 'ownerId', 'mediaType', 'title', 'url', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'mediaType', 'title', 'topic', 'jenjang',
+          'mataPelajaran', 'url', 'sourceName', 'caption', 'createdAt'
+        ]) &&
+        data.id == mediaId &&
+        data.ownerId == request.auth.uid &&
+        data.mediaType is string && data.mediaType in ['image', 'video', 'diagram'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+        data.url is string && data.url.size() >= 1 && data.url.size() <= 1000 &&
+        (!('topic' in data) || (data.topic is string && data.topic.size() <= 200)) &&
+        (!('jenjang' in data) || (data.jenjang is string && data.jenjang.size() <= 30)) &&
+        (!('mataPelajaran' in data) || (data.mataPelajaran is string && data.mataPelajaran.size() <= 120)) &&
+        (!('sourceName' in data) || (data.sourceName is string && data.sourceName.size() <= 200)) &&
+        (!('caption' in data) || (data.caption is string && data.caption.size() <= 500)) &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: ActivityLog
+    function isValidActivityLog(data, logId) {
+      return data.keys().hasAll(['id', 'ownerId', 'action', 'detail', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'action', 'docId', 'docTitle', 'docType', 'detail', 'createdAt']) &&
+        data.id == logId &&
+        data.ownerId == request.auth.uid &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 500 &&
+        (!('docId' in data) || (data.docId is string && data.docId.size() <= 128)) &&
+        (!('docTitle' in data) || (data.docTitle is string && data.docTitle.size() <= 300)) &&
+        (!('docType' in data) || (data.docType is string && data.docType.size() <= 40)) &&
+        data.createdAt is timestamp;
+    }
+
+    // Collection: users/{userId} (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerId(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwnerId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() && isOwnerId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaGuru', 'nip', 'namaSekolah', 'npsn', 'jenjangPendidikan',
+          'kabupatenKota', 'provinsi', 'photoUrl', 'aiProviderPreference', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isVerifiedUser() && isOwnerId(userId);
+    }
+
+    // Collection: documents/{docId}
+    match /documents/{docId} {
+      allow get: if isValidId(docId) && isSignedIn() && (existing().ownerId == request.auth.uid || existing().isShared == true);
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || existing().isShared == true);
+      allow create: if isValidId(docId) && isVerifiedUser() &&
+        isValidLearningDocument(incoming(), docId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) && isVerifiedUser() && existing().ownerId == request.auth.uid &&
+        isValidLearningDocument(incoming(), docId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'jenjang', 'fase', 'kelas', 'semester', 'tahunAjaran',
+            'mataPelajaran', 'topik', 'status', 'isTemplate', 'isShared',
+            'inputConfig', 'content', 'printSettings', 'revisionCount', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(docId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      // Subcollection: revisions (Master Gate enforces parent ownership)
+      match /revisions/{revisionId} {
+        allow get: if isValidId(docId) && isValidId(revisionId) && isSignedIn() &&
+          get(/databases/$(database)/documents/documents/$(docId)).data.ownerId == request.auth.uid;
+        allow list: if isValidId(docId) && isSignedIn() &&
+          get(/databases/$(database)/documents/documents/$(docId)).data.ownerId == request.auth.uid;
+        allow create: if isValidId(docId) && isValidId(revisionId) && isVerifiedUser() &&
+          isValidDocumentRevision(incoming(), revisionId, docId) &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/documents/$(docId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(docId) && isValidId(revisionId) && isVerifiedUser() &&
+          get(/databases/$(database)/documents/documents/$(docId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // Collection: cpBank/{cpId}
+    match /cpBank/{cpId} {
+      allow get: if isValidId(cpId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(cpId) && isVerifiedUser() &&
+        isValidCustomCpEntry(incoming(), cpId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(cpId) && isVerifiedUser() && existing().ownerId == request.auth.uid &&
+        isValidCustomCpEntry(incoming(), cpId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'jenjang', 'fase', 'mataPelajaran', 'elemen', 'capaianPembelajaran',
+          'sumberDokumen', 'tahun', 'statusVerifikasi', 'tujuanPembelajaran', 'updatedAt'
+        ]);
+      allow delete: if isValidId(cpId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection: mediaItems/{mediaId}
+    match /mediaItems/{mediaId} {
+      allow get: if isValidId(mediaId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(mediaId) && isVerifiedUser() &&
+        isValidSavedMediaItem(incoming(), mediaId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(mediaId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection: activityLogs/{logId}
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(logId) && isVerifiedUser() &&
+        isValidActivityLog(incoming(), logId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+  }
+}

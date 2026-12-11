@@ -1,0 +1,8 @@
+{
+  "name": "GURU CERDAS AI",
+  "description": "Asisten digital guru Indonesia untuk analisis CP & TP, penyusunan Modul Ajar Pembelajaran Mendalam, pembuatan LKPD, pencarian materi, video, media ajar, editor dokumen, serta ekspor PDF dan DOCX otomatis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
